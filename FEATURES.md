@@ -110,6 +110,7 @@ TabSaver 2.1.2 is a premium session manager designed for productivity. Below is 
   1. Click the **Sync (Arrows)** icon on a session card to enable it (icon will spin).
   2. In **Settings**, ensure "Live sync" is enabled and choose your preferred update interval.
 - **Feature**: This allows you to maintain "living" sessions that always reflect your current work.
+- **One window each**: A session follows the window you turned sync on in. Sync turns off when that window closes or Chrome restarts, and the session keeps its last saved tabs.
 
 ### Dark Mode
 

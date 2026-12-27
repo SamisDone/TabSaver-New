@@ -40,7 +40,7 @@ Drag a card by its handle to move it. Deleting a session shows an undo button fo
 Settings has two switches. Each runs on its own interval of 15, 30, 60 or 120 minutes, even with the popup closed.
 
 - **Auto-save** saves the window as a new session on every interval and keeps the five newest.
-- **Live Sync** overwrites the sessions you've marked with the sync button so they match your window.
+- **Live Sync** keeps a session matched to one window: the one you were in when you pressed its sync button. Each window can sync one session. Syncing stops when that window closes or Chrome restarts, and the session keeps its last saved tabs.
 
 <img src="assets/gifs/auto-save-live-sync.gif" alt="Turning on auto-save and live sync in settings, then marking a session for live sync" width="382">
 
@@ -160,6 +160,8 @@ privacy policy.md
 ```
 
 ## Changelog
+
+**2.1.3.** Live Sync follows the window it was turned on in. Before, it copied the current window's tabs into every synced session.
 
 **2.1.2.** Session names show on every card again, the popup footer is no longer cut off, and sessions with Live Sync on are highlighted.
 

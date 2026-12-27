@@ -486,14 +486,48 @@ async function toggleSessionAutoSync(timestamp) {
   const index = sessions.findIndex((s) => s.timestamp === timestamp);
   if (index === -1) return;
 
-  sessions[index].autoSync = !sessions[index].autoSync;
+  const session = sessions[index];
+  const { liveSyncWindows = {} } = await chrome.storage.session.get("liveSyncWindows");
+
+  if (session.autoSync) {
+    session.autoSync = false;
+    delete liveSyncWindows[timestamp];
+  } else {
+    const tabs = await chrome.tabs.query({ currentWindow: true });
+    const openUrls = new Set(tabs.map((t) => t.url));
+    const lost = session.tabs.filter((t) => !openUrls.has(t.url)).length;
+    if (
+      lost > 0 &&
+      !confirm(
+        `Live Sync will make "${session.name}" match this window. ` +
+          `${lost} saved tab${lost !== 1 ? "s are" : " is"} not open here and will be removed from it. Continue?`
+      )
+    ) {
+      return;
+    }
+
+    // One session per window. Two would end up as copies of each other.
+    const windowId = tabs[0].windowId;
+    sessions.forEach((s) => {
+      if (liveSyncWindows[s.timestamp] === windowId) {
+        s.autoSync = false;
+        delete liveSyncWindows[s.timestamp];
+      }
+    });
+    session.autoSync = true;
+    liveSyncWindows[timestamp] = windowId;
+  }
+
+  await chrome.storage.session.set({ liveSyncWindows });
   await saveSessions();
-  
+
   filteredSessions = [...sessions];
   renderSessions();
-  
-  const status = sessions[index].autoSync ? "enabled" : "disabled";
-  showToast(`Live Sync ${status}`, "success");
+
+  showToast(
+    session.autoSync ? "Live Sync follows this window" : "Live Sync disabled",
+    "success"
+  );
 }
 
 // ================================================================

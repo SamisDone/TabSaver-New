@@ -52,6 +52,9 @@ async function initializeExtension() {
       await chrome.storage.local.set({ tabSaverSettings: DEFAULT_SETTINGS });
     }
 
+    // A browser restart or an extension update ends every live sync
+    await stopUnlinkedLiveSyncs();
+
     // Setup Context Menu
     await createContextMenu();
 
@@ -142,7 +145,12 @@ if (typeof chrome !== 'undefined') {
     return true; // Keep message channel open for async response
   });
 
-  // 6. Storage Change Listeners
+  // 6. A closed window ends the live sync that followed it
+  chrome.windows?.onRemoved?.addListener(async (windowId) => {
+    await unlinkWindow(windowId);
+  });
+
+  // 7. Storage Change Listeners
   chrome.storage?.onChanged?.addListener(async (changes, areaName) => {
     try {
       if (changes?.sessions) {
@@ -236,8 +244,8 @@ async function setupAlarms(settings) {
 /**
  * Shared helper to capture current state
  */
-async function getCurrentWindowState() {
-  const tabs = await chrome.tabs.query({ currentWindow: true });
+async function getWindowState(windowId = chrome.windows.WINDOW_ID_CURRENT) {
+  const tabs = await chrome.tabs.query({ windowId });
   if (tabs.length === 0) return null;
 
   const tabData = tabs.map(tab => ({
@@ -249,9 +257,7 @@ async function getCurrentWindowState() {
 
   let tabGroups = {};
   try {
-    const groups = await chrome.tabGroups.query({
-      windowId: chrome.windows.WINDOW_ID_CURRENT,
-    });
+    const groups = await chrome.tabGroups.query({ windowId });
     groups.forEach((group) => {
       tabGroups[group.id] = { title: group.title, color: group.color };
     });
@@ -259,7 +265,7 @@ async function getCurrentWindowState() {
 
   let screenshot = null;
   try {
-    screenshot = await chrome.tabs.captureVisibleTab(null, { format: "jpeg", quality: 40 });
+    screenshot = await chrome.tabs.captureVisibleTab(windowId, { format: "jpeg", quality: 40 });
   } catch (e) {}
 
   return { tabData, tabGroups, screenshot };
@@ -270,7 +276,7 @@ async function createAutoSaveSession() {
     const settings = await getSettings();
     if (!settings.autoSave) return;
 
-    const state = await getCurrentWindowState();
+    const state = await getWindowState();
     if (!state) return;
 
     const { tabData, tabGroups, screenshot } = state;
@@ -309,27 +315,66 @@ async function createAutoSaveSession() {
   }
 }
 
+/**
+ * Live Sync follows one window per session. The links (session timestamp ->
+ * window id) sit in session storage because window ids mean nothing after a
+ * browser restart, and Chrome clears session storage at the same moment.
+ */
+async function getLiveSyncWindows() {
+  const { liveSyncWindows } = await chrome.storage.session.get('liveSyncWindows');
+  return liveSyncWindows || {};
+}
+
+async function stopUnlinkedLiveSyncs() {
+  const windows = await getLiveSyncWindows();
+  const { sessions = [] } = await chrome.storage.local.get(['sessions']);
+  const unlinked = sessions.filter(s => s.autoSync && windows[s.timestamp] === undefined);
+  if (unlinked.length === 0) return;
+
+  unlinked.forEach(s => { s.autoSync = false; });
+  await chrome.storage.local.set({ sessions });
+}
+
+async function unlinkWindow(windowId) {
+  const windows = await getLiveSyncWindows();
+  const kept = Object.fromEntries(
+    Object.entries(windows).filter(([, id]) => id !== windowId)
+  );
+  if (Object.keys(kept).length === Object.keys(windows).length) return;
+
+  await chrome.storage.session.set({ liveSyncWindows: kept });
+  await stopUnlinkedLiveSyncs();
+}
+
 async function syncSessions() {
   try {
     const settings = await getSettings();
     if (!settings.liveSync) return;
 
-    const state = await getCurrentWindowState();
-    if (!state) return;
+    // Read the windows first and the sessions last, so a save made meanwhile
+    // is not overwritten.
+    const states = {};
+    for (const [timestamp, windowId] of Object.entries(await getLiveSyncWindows())) {
+      try {
+        states[timestamp] = await getWindowState(windowId);
+      } catch (e) {
+        // The window is gone. Leave its session as it was last saved.
+      }
+    }
 
-    const { tabData, tabGroups, screenshot } = state;
     const storage = chrome.storage.local;
     const result = await storage.get(['sessions']);
     const sessions = result.sessions || [];
 
     let syncUpdated = false;
     for (const session of sessions) {
-      if (session.autoSync) {
-        session.tabs = tabData;
-        session.tabGroups = tabGroups;
-        session.tabCount = tabData.length;
-        session.timestamp = Date.now();
-        session.screenshot = screenshot;
+      const state = states[session.timestamp];
+      if (session.autoSync && state) {
+        // The timestamp is the session's id, so it stays as it is.
+        session.tabs = state.tabData;
+        session.tabGroups = state.tabGroups;
+        session.tabCount = state.tabData.length;
+        session.screenshot = state.screenshot || session.screenshot;
         syncUpdated = true;
       }
     }
