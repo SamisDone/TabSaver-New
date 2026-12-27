@@ -5,7 +5,7 @@
 
 A Chrome extension that saves the tabs in a window as a named session and reopens them later, tab groups included. Sessions, settings and thumbnails stay in your browser.
 
-Version 2.1.2 · Manifest V3 · plain HTML, CSS and JavaScript, no dependencies
+Version 2.1.4 · Manifest V3 · plain HTML, CSS and JavaScript, no dependencies
 
 <img src="assets/gifs/hero.gif" alt="Opening TabSaver from the toolbar, saving the window as a session, then restoring another session along with its tab group" width="100%">
 
@@ -160,6 +160,8 @@ privacy policy.md
 ```
 
 ## Changelog
+
+**2.1.4.** Auto-saved sessions carry an "Auto-save" tag; it used to read "undefined". A save from the keyboard shortcut or the right-click menu that fails now says so. Page titles with quotation marks show in full.
 
 **2.1.3.** Live Sync follows the window it was turned on in. Before, it copied the current window's tabs into every synced session.
 

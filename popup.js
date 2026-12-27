@@ -46,6 +46,7 @@ const AVAILABLE_TAGS = {
   shopping: "Shopping",
   social: "Social",
   entertainment: "Entertainment",
+  auto: "Auto-save", // added by background.js, not offered in the tag picker
 };
 
 // ================================================================
@@ -951,9 +952,11 @@ function renderTags(session) {
 
   let html = '<div class="session-tags">';
   session.tags.forEach((tag) => {
-    html += `<span class="tag tag-${tag}" data-tag="${tag}">
-      ${AVAILABLE_TAGS[tag]}
-      <span class="tag-remove" data-timestamp="${session.timestamp}" data-tag="${tag}">×</span>
+    // Imported files can hold tags this version doesn't know, so show those as written.
+    const safeTag = escapeHtml(String(tag));
+    html += `<span class="tag tag-${safeTag}" data-tag="${safeTag}">
+      ${AVAILABLE_TAGS[tag] || safeTag}
+      <span class="tag-remove" data-timestamp="${session.timestamp}" data-tag="${safeTag}">×</span>
     </span>`;
   });
   html += "</div>";
@@ -1612,7 +1615,8 @@ function formatTimestamp(timestamp) {
 function escapeHtml(text) {
   const div = document.createElement("div");
   div.textContent = text;
-  return div.innerHTML;
+  // innerHTML leaves quotes alone, and this text also goes inside attributes.
+  return div.innerHTML.replace(/"/g, "&quot;");
 }
 
 function getDomain(url) {

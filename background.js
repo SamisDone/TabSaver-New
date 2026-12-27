@@ -455,6 +455,7 @@ async function saveAllTabs() {
     console.log('Quick save completed:', sessionName);
   } catch (error) {
     console.error('Save error:', error);
+    await showNotification('Not saved', `TabSaver couldn't save these tabs: ${error.message}`);
   }
 }
 
@@ -502,6 +503,7 @@ async function saveCurrentTab(tab) {
     console.log('Single tab saved:', tab.title);
   } catch (error) {
     console.error('Save tab error:', error);
+    await showNotification('Not saved', `TabSaver couldn't save this tab: ${error.message}`);
   }
 }
 
